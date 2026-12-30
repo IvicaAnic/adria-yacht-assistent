@@ -144,14 +144,39 @@ def keyword_fallback_search(query: str, lang: str, yacht_model: str) -> str:
     }
     return default_msg.get(lang, default_msg["de"])
 
+def discover_available_models(encoded_key: str) -> list[str]:
+    discovered = []
+    for version in ("v1beta", "v1"):
+        list_url = f"https://generativelanguage.googleapis.com/{version}/models?key={encoded_key}"
+        try:
+            with urllib.request.urlopen(list_url, timeout=8) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                for m in data.get("models", []):
+                    methods = m.get("supportedGenerationMethods", [])
+                    name = m.get("name", "")
+                    if "generateContent" in methods and name.startswith("models/"):
+                        short_name = name.replace("models/", "")
+                        if "gemini" in short_name and "image" not in short_name and "tts" not in short_name and "live" not in short_name:
+                            discovered.append(f"{version}/{short_name}")
+        except Exception:
+            pass
+    return discovered
+
 def call_gemini_rest(prompt: str, api_key: str) -> tuple[str, str]:
     encoded_key = urllib.parse.quote(api_key, safe="")
-    models_to_try = [
-        ("v1beta", "gemini-2.5-flash"),
-        ("v1beta", "gemini-2.0-flash"),
-        ("v1", "gemini-2.5-flash"),
-        ("v1", "gemini-2.0-flash"),
+    candidates_list = [
+        "v1beta/gemini-3.8-flash",
+        "v1beta/gemini-3.5-flash-lite",
+        "v1beta/gemini-4-hydrogen",
+        "v1beta/gemini-2.5-flash",
+        "v1/gemini-3.8-flash",
+        "v1/gemini-2.5-flash",
     ]
+    discovered = discover_available_models(encoded_key)
+    for d in discovered:
+        if d not in candidates_list:
+            candidates_list.append(d)
+
     payload = {
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {
@@ -160,7 +185,8 @@ def call_gemini_rest(prompt: str, api_key: str) -> tuple[str, str]:
         }
     }
     last_error = "HTTP 404"
-    for version, model_name in models_to_try:
+    for target in candidates_list:
+        version, model_name = target.split("/", 1)
         url = f"https://generativelanguage.googleapis.com/{version}/models/{model_name}:generateContent?key={encoded_key}"
         req = urllib.request.Request(
             url,
@@ -190,7 +216,7 @@ def call_gemini_rest(prompt: str, api_key: str) -> tuple[str, str]:
                 return "", "API_KEY_INVALID"
             if "SERVICE_DISABLED" in err_body:
                 return "", "API_DISABLED"
-            return "", f"HTTP {e.code}: {err_body[:120]}"
+            return "", f"HTTP {e.code}: {err_body[:100]}"
         except Exception as e:
             return "", type(e).__name__
     return "", last_error
