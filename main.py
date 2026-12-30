@@ -144,47 +144,19 @@ def keyword_fallback_search(query: str, lang: str, yacht_model: str) -> str:
     }
     return default_msg.get(lang, default_msg["de"])
 
-def discover_first_model(encoded_key: str) -> str:
-    list_url = f"https://generativelanguage.googleapis.com/v1beta/models?key={encoded_key}"
-    try:
-        with urllib.request.urlopen(list_url, timeout=6) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            for m in data.get("models", []):
-                methods = m.get("supportedGenerationMethods", [])
-                name = m.get("name", "")
-                if "generateContent" in methods and name.startswith("models/"):
-                    short_name = name.replace("models/", "")
-                    if "flash" in short_name and "image" not in short_name and "tts" not in short_name and "live" not in short_name:
-                        return short_name
-    except Exception:
-        pass
-    return ""
-
-CACHED_MODEL = ""
-
 def call_gemini_rest(prompt: str, api_key: str) -> tuple[str, str]:
-    global CACHED_MODEL
     encoded_key = urllib.parse.quote(api_key, safe="")
-
-    if not CACHED_MODEL:
-        CACHED_MODEL = discover_first_model(encoded_key)
-
-    models_to_try = []
-    if CACHED_MODEL:
-        models_to_try.append(CACHED_MODEL)
-    for fallback_m in ("gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash-lite"):
-        if fallback_m not in models_to_try:
-            models_to_try.append(fallback_m)
-
+    # gemini-flash-lite-latest / gemini-3.5-flash-lite antworten am schnellsten im Free-Tier ohne Thinking-Verzögerung
+    models_to_try = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash-lite"]
     payload = {
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {
             "temperature": 0.2,
-            "maxOutputTokens": 240
+            "maxOutputTokens": 200
         }
     }
-    last_error = "HTTP 404"
-    for model_name in models_to_try[:2]:
+    last_error = "Timeout"
+    for model_name in models_to_try:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={encoded_key}"
         req = urllib.request.Request(
             url,
@@ -193,14 +165,13 @@ def call_gemini_rest(prompt: str, api_key: str) -> tuple[str, str]:
             method="POST"
         )
         try:
-            with urllib.request.urlopen(req, timeout=25) as resp:
+            with urllib.request.urlopen(req, timeout=45) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
                 candidates = data.get("candidates", [])
                 if candidates:
                     parts = candidates[0].get("content", {}).get("parts", [])
                     text = "".join(p.get("text", "") for p in parts).strip()
                     if text:
-                        CACHED_MODEL = model_name
                         return text, f"gemini ({model_name})"
         except urllib.error.HTTPError as e:
             err_body = ""
@@ -209,16 +180,12 @@ def call_gemini_rest(prompt: str, api_key: str) -> tuple[str, str]:
             except Exception:
                 pass
             if e.code == 404:
-                CACHED_MODEL = ""
                 last_error = f"404 ({model_name})"
                 continue
-            if "API_KEY_INVALID" in err_body:
-                return "", "API_KEY_INVALID"
-            if "SERVICE_DISABLED" in err_body:
-                return "", "API_DISABLED"
             return "", f"HTTP {e.code}: {err_body[:100]}"
         except Exception as e:
-            return "", f"{type(e).__name__} ({model_name})"
+            last_error = f"{type(e).__name__} ({model_name})"
+            continue
     return "", last_error
 
 @app.get("/", response_class=HTMLResponse)
@@ -257,7 +224,7 @@ HANDBUCHDATEN FÜR {yacht_model}:
 {yacht_context}
 
 ZUSÄTZLICHE PDF-AUSZÜGE:
-{EXTRA_PDF_TEXT[:5000]}
+{EXTRA_PDF_TEXT[:4000]}
 
 FRAGE / SUCHWORT DES GASTES:
 {query}
