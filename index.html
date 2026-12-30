@@ -136,6 +136,10 @@
     .btn-primary:hover {
       background: var(--accent-hover);
     }
+    .btn-primary:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
     .btn-mic {
       background: #0f766e;
       color: #ffffff;
@@ -175,6 +179,17 @@
       color: var(--muted);
       margin-top: 8px;
     }
+    @media (max-width: 540px) {
+      body { padding: 10px; }
+      .header, .card { padding: 16px; border-radius: 16px; }
+      .header h1 { font-size: 21px; }
+      .lang-grid, .yacht-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+      .pill-btn { padding: 12px 10px; font-size: 15px; }
+      .search-box { flex-direction: column; }
+      .search-box input[type="text"],
+      .search-box button { width: 100%; justify-content: center; }
+      .audio-controls button { flex: 1; justify-content: center; }
+    }
   </style>
 </head>
 <body>
@@ -184,6 +199,7 @@
       <p id="ui-subtitle">Bordhandbuch-Suche &amp; Sprachausgabe für Ihre Charter-Yacht auf offenem Meer</p>
     </div>
 
+    <!-- 1. Sprachauswahl -->
     <div class="card">
       <div class="section-title" id="ui-lang-title">1. Sprache wählen / Odaberite jezik</div>
       <div class="lang-grid">
@@ -194,25 +210,27 @@
       </div>
     </div>
 
+    <!-- 2. Yacht-Modell wählen -->
     <div class="card">
       <div class="section-title" id="ui-yacht-title">2. Ihre Charter-Yacht auswählen</div>
       <div class="yacht-grid">
-        <button class="pill-btn active" onclick="setYacht('Bavaria Cruiser 34', this)">Bavaria Cruiser 34</button>
-        <button class="pill-btn" onclick="setYacht('Bavaria Cruiser 37', this)">Bavaria Cruiser 37</button>
-        <button class="pill-btn" onclick="setYacht('Bavaria Cruiser 46', this)">Bavaria Cruiser 46</button>
-        <button class="pill-btn" onclick="setYacht('Lagoon 42 Millenium', this)">Lagoon 42 Katamaran</button>
+        <button class="pill-btn active" data-yacht="Bavaria Cruiser 34" onclick="setYacht('Bavaria Cruiser 34', this)">Bavaria Cruiser 34</button>
+        <button class="pill-btn" data-yacht="Bavaria Cruiser 37" onclick="setYacht('Bavaria Cruiser 37', this)">Bavaria Cruiser 37</button>
+        <button class="pill-btn" data-yacht="Bavaria Cruiser 46" onclick="setYacht('Bavaria Cruiser 46', this)">Bavaria Cruiser 46</button>
+        <button class="pill-btn" data-yacht="Lagoon 42 Millenium" onclick="setYacht('Lagoon 42 Millenium', this)">Lagoon 42 Katamaran</button>
       </div>
     </div>
 
+    <!-- 3. Suchwort-Vorschläge & Eingabefeld -->
     <div class="card">
       <div class="section-title" id="ui-ask-title">3. Suchwort antippen, eingeben oder einsprechen</div>
 
       <div class="chips" id="suggestion-chips"></div>
 
       <div class="search-box">
-        <input type="text" id="query-input" placeholder="z. B. Tiefgang, Ankerwinsch, Schwarzwasser..." onkeydown="if(event.key==='Enter') askAssistant()" />
+        <input type="text" id="query-input" placeholder="z. B. Tiefgang, Ankerwinsch, Schwarzwasser..." onkeydown="if(event.key==='Enter'){ event.preventDefault(); askAssistant(); }" />
         <button class="btn-mic" id="mic-btn" onclick="startVoiceInput()">🎤 <span id="ui-mic-label">Sprechen</span></button>
-        <button class="btn-primary" onclick="askAssistant()">🔍 <span id="ui-ask-label">Fragen</span></button>
+        <button class="btn-primary" id="ask-btn" onclick="askAssistant()">🔍 <span id="ui-ask-label">Fragen</span></button>
       </div>
       <div class="status-badge" id="status-text">Bereit – PDF-Handbücher geladen.</div>
 
@@ -232,6 +250,8 @@
     let currentLang = "de";
     let currentYacht = "Bavaria Cruiser 34";
     let lastAnswer = document.getElementById("answer-text").innerText;
+    let isRequestRunning = false;
+    let activeRequestId = 0;
 
     const UI_TEXTS = {
       de: {
@@ -306,11 +326,17 @@
     }
 
     function selectSuggestion(word) {
+      if (isRequestRunning) return;
       document.getElementById("query-input").value = word;
       askAssistant();
     }
 
     function setLang(lang, btn) {
+      stopSpeaking();
+      activeRequestId++;
+      isRequestRunning = false;
+      document.getElementById("ask-btn").disabled = false;
+
       currentLang = lang;
       document.querySelectorAll(".lang-grid .pill-btn").forEach(b => b.classList.remove("active"));
       btn.classList.add("active");
@@ -327,10 +353,10 @@
       document.getElementById("answer-text").innerText = t.welcome;
       lastAnswer = t.welcome;
       renderSuggestions();
-      speakAnswer();
     }
 
     function setYacht(model, btn) {
+      stopSpeaking();
       currentYacht = model;
       document.querySelectorAll(".yacht-grid .pill-btn").forEach(b => b.classList.remove("active"));
       btn.classList.add("active");
@@ -339,9 +365,13 @@
     async function askAssistant() {
       const input = document.getElementById("query-input");
       const query = input.value.trim();
-      if (!query) return;
+      if (!query || isRequestRunning) return;
 
       stopSpeaking();
+      isRequestRunning = true;
+      const myRequestId = ++activeRequestId;
+      const askBtn = document.getElementById("ask-btn");
+      askBtn.disabled = true;
       document.getElementById("status-text").innerText = UI_TEXTS[currentLang].searching;
 
       try {
@@ -355,22 +385,35 @@
           })
         });
         const data = await res.json();
+
+        if (myRequestId !== activeRequestId) return;
+
         lastAnswer = data.answer || "";
         document.getElementById("answer-text").innerText = lastAnswer;
         document.getElementById("status-text").innerText = `Yacht: ${currentYacht} • Quelle: ${data.source}`;
         speakAnswer();
       } catch (err) {
-        document.getElementById("status-text").innerText = "Verbindungsfehler zum Server.";
+        if (myRequestId === activeRequestId) {
+          document.getElementById("status-text").innerText = "Verbindungsfehler zum Server.";
+        }
+      } finally {
+        if (myRequestId === activeRequestId) {
+          isRequestRunning = false;
+          askBtn.disabled = false;
+        }
       }
     }
 
     function speakAnswer() {
       if (!("speechSynthesis" in window) || !lastAnswer) return;
       window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(lastAnswer);
-      utterance.lang = UI_TEXTS[currentLang].speechCode;
-      utterance.rate = 0.96;
-      window.speechSynthesis.speak(utterance);
+      const textToSpeak = lastAnswer;
+      setTimeout(() => {
+        const utterance = new SpeechSynthesisUtterance(textToSpeak);
+        utterance.lang = UI_TEXTS[currentLang].speechCode;
+        utterance.rate = 0.96;
+        window.speechSynthesis.speak(utterance);
+      }, 60);
     }
 
     function stopSpeaking() {
@@ -389,11 +432,15 @@
       const recognition = new SpeechRecognition();
       recognition.lang = UI_TEXTS[currentLang].speechCode;
       recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
 
       const micBtn = document.getElementById("mic-btn");
       micBtn.classList.add("listening");
+      let handled = false;
 
       recognition.onresult = (event) => {
+        if (handled) return;
+        handled = true;
         const transcript = event.results[0][0].transcript;
         document.getElementById("query-input").value = transcript;
         micBtn.classList.remove("listening");
@@ -404,7 +451,16 @@
       recognition.start();
     }
 
-    renderSuggestions();
+    (function initFromUrl() {
+      const params = new URLSearchParams(window.location.search);
+      const urlYacht = params.get("yacht");
+      if (urlYacht) {
+        const btn = Array.from(document.querySelectorAll(".yacht-grid .pill-btn"))
+          .find(b => b.dataset.yacht && b.dataset.yacht.toLowerCase() === urlYacht.toLowerCase());
+        if (btn) setYacht(btn.dataset.yacht, btn);
+      }
+      renderSuggestions();
+    })();
   </script>
 </body>
 </html>
