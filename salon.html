@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Salon Schnittpunkt – Gebuchte Termine</title>
+  <style>
+    :root {
+      --primary: #1e293b;
+      --accent: #0f4c81;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --danger: #b91c1c;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px 16px 48px;
+    }
+
+    .wrap {
+      max-width: 1020px;
+      margin: 0 auto;
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .top-bar a {
+      color: var(--accent);
+      font-weight: 700;
+      text-decoration: none;
+      background: #e0f2fe;
+      padding: 10px 14px;
+      border-radius: 12px;
+    }
+
+    .header-card {
+      background: var(--primary);
+      color: #ffffff;
+      padding: 22px 24px;
+      border-radius: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.15);
+    }
+
+    .header-card h1 {
+      margin: 0;
+      font-size: clamp(22px, 3.5vw, 30px);
+      font-weight: 800;
+    }
+
+    .btn-refresh {
+      background: #0ea5e9;
+      color: #ffffff;
+      border: none;
+      padding: 12px 18px;
+      border-radius: 12px;
+      font-size: 17px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .btn-refresh:hover {
+      background: #0284c7;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: 18px;
+      padding: 20px;
+      margin-top: 18px;
+      border: 2px solid var(--border);
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 17px;
+      min-width: 720px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 14px 12px;
+      border-bottom: 1px solid #e2e8f0;
+      vertical-align: middle;
+    }
+
+    th {
+      color: #334155;
+      font-weight: 800;
+      background: #f8fafc;
+    }
+
+    .badge-lang {
+      display: inline-block;
+      background: #e2e8f0;
+      color: #0f172a;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 14px;
+    }
+
+    .btn-cancel {
+      background: #fee2e2;
+      color: var(--danger);
+      border: 1.5px solid #fca5a5;
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 15px;
+    }
+
+    .btn-cancel:hover {
+      background: #fecaca;
+    }
+
+    .empty-msg {
+      color: var(--muted);
+      padding: 12px 0;
+    }
+  
+    .meta-separator {
+      max-width: 1020px;
+      margin: 44px auto 16px;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      color: #64748b;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .meta-separator::before,
+    .meta-separator::after {
+      content: "";
+      flex: 1;
+      height: 2px;
+      background: repeating-linear-gradient(90deg, #94a3b8 0 8px, transparent 8px 14px);
+    }
+    .developer-footer {
+      max-width: 1020px;
+      margin: 0 auto 48px;
+      padding: 24px;
+      border-radius: 18px;
+      background: #0f172a;
+      color: #e2e8f0;
+      border: 2px dashed #475569;
+      font-size: 15px;
+      line-height: 1.55;
+    }
+    .dev-badge {
+      display: inline-block;
+      background: #334155;
+      color: #fde68a;
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .developer-footer h2 { margin: 0 0 6px; font-size: 24px; color: #ffffff; }
+    .dev-role { margin: 0 0 6px; color: #93c5fd; font-weight: 600; }
+    .dev-contact { margin: 0 0 12px; color: #cbd5e1; font-size: 14px; }
+    .dev-profile { margin: 0 0 14px; color: #e2e8f0; }
+    .dev-skills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .dev-skills span {
+      background: #1e293b;
+      border: 1px solid #475569;
+      color: #f8fafc;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 13px;
+    }
+    .dev-availability {
+      display: inline-block;
+      background: #15803d;
+      color: #ffffff;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 8px;
+      margin: 0 0 14px;
+      font-size: 14px;
+    }
+    .dev-offer {
+      background: #172554;
+      border: 1px solid #3b82f6;
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      color: #dbeafe;
+    }
+    .dev-gemini-box {
+      background: #1e3a8a;
+      border-radius: 12px;
+      padding: 14px 16px;
+      color: #eff6ff;
+    }
+    .dev-gemini-box h3 { margin: 0 0 6px; font-size: 18px; color: #ffffff; }
+    .dev-gemini-box p { margin: 0 0 8px; font-size: 14px; }
+    .dev-gemini-box p:last-child { margin-bottom: 0; }
+    .dev-gemini-box a { color: #fde68a; font-weight: 700; }
+
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top-bar">
+      <a href="/">&larr; Zurück zur Kunden-Ansicht</a>
+      <span>Übersicht für das Salon-Team</span>
+    </div>
+
+    <div class="header-card">
+      <h1>Salon Schnittpunkt – Gebuchte Termine</h1>
+      <button type="button" class="btn-refresh" onclick="loadAppointments()">&#8635; Aktualisieren</button>
+    </div>
+
+    <div class="card">
+      <table>
+        <thead>
+          <tr>
+            <th>Datum</th>
+            <th>Uhrzeit</th>
+            <th>Kunde / Name</th>
+            <th>Bereich</th>
+            <th>Leistung</th>
+            <th>Sprache</th>
+            <th>Aktion</th>
+          </tr>
+        </thead>
+        <tbody id="appointments-body">
+          <tr><td colspan="7" class="empty-msg">Lade Termine...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    function escapeHtml(s) {
+      return String(s || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    async function loadAppointments() {
+      const tbody = document.getElementById("appointments-body");
+      try {
+        const res = await fetch("/api/appointments");
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        const rows = data.appointments || [];
+
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="7" class="empty-msg">Keine gebuchten Termine vorhanden.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = rows.map(r => `
+          <tr>
+            <td><strong>${escapeHtml(r.date_with_weekday || r.date)}</strong></td>
+            <td><strong>${escapeHtml(r.time)} Uhr</strong></td>
+            <td><strong>${escapeHtml(r.user_name || "–")}</strong></td>
+            <td>${escapeHtml(r.category)}</td>
+            <td>${escapeHtml(r.service)}</td>
+            <td><span class="badge-lang">${escapeHtml((r.lang || "de").toUpperCase())}</span></td>
+            <td>
+              <button type="button" class="btn-cancel" onclick="cancelAppointment(${Number(r.id)})">
+                Stornieren
+              </button>
+            </td>
+          </tr>
+        `).join("");
+      } catch (e) {
+        tbody.innerHTML = '<tr><td colspan="7" class="empty-msg">Fehler beim Laden der Termine.</td></tr>';
+      }
+    }
+
+    async function cancelAppointment(id) {
+      if (!confirm("Termin wirklich stornieren?")) return;
+      await fetch(`/api/appointments/${id}`, { method: "DELETE" });
+      loadAppointments();
+    }
+
+    loadAppointments();
+  </script>
+
+<div class="meta-separator" role="separator" aria-label="Entwickler- und KI-Hinweis (nicht Teil der Buchungsfunktion)">
+  <span>Entwickler- &amp; KI-Hinweis (keine Buchungsfunktion)</span>
+</div>
+<aside class="developer-footer" aria-label="Entwicklerprofil und Google-Gemini-Integration">
+  <div class="dev-badge">Hinweis: Kein Bestandteil der Salon-Terminbuchung</div>
+  <h2>Ivica Anic</h2>
+  <p class="dev-role">Softwareentwickler &amp; KI-Spezialist &bull; 25 Jahre Software-Ingenieur &bull; 3 Jahre KI-Entwickler</p>
+  <p class="dev-contact">Handy: +4915235862002 &bull; E-Mail: delfa.anic@gmail.com</p>
+  <p class="dev-profile">
+    <strong>Kurzprofil:</strong> Erfahrener IT-Spezialist und Software-Architekt mit &uuml;ber 20 Jahren Praxiserfahrung in der Full-Stack-Entwicklung, Systemintegration und Qualit&auml;tssicherung unternehmenskritischer IT-Systeme. Spezialisiert auf die nahtlose Integration von KI-Sprachassistenten in bestehende Unternehmenslandschaften, skalierbare Backend- und Datenarchitekturen, automatisierte Qualit&auml;tssicherung sowie stabile Cloud-Infrastrukturen und Systemadministration.
+  </p>
+  <div class="dev-skills">
+    <span>Google Gemini AI &amp; Sprachassistenten</span>
+    <span>Python</span>
+    <span>C / C++</span>
+    <span>Java (Spring Boot, Quarkus)</span>
+    <span>.NET / C#</span>
+    <span>Angular &amp; React</span>
+    <span>Automatisierte Tests, Swagger &amp; Postman</span>
+    <span>Big Data &amp; Snowflake</span>
+    <span>Apache Kafka &amp; MQTT</span>
+    <span>Informatica ETL &amp; SSIS</span>
+    <span>SQL Server &amp; Stored Procedures</span>
+    <span>Oracle PL/SQL</span>
+    <span>PostgreSQL</span>
+    <span>Linux-Administration &amp; Troubleshooting</span>
+    <span>Windows, Active Directory &amp; DHCP</span>
+    <span>AWS, Azure, Kubernetes &amp; Docker</span>
+    <span>Terraform</span>
+    <span>CI/CD-Pipelines (Jenkins &amp; GitHub Actions)</span>
+  </div>
+  <p class="dev-availability">Verf&uuml;gbar ab sofort: Festanstellung oder Freelancer</p>
+  <div class="dev-offer">
+    <strong>Produktangebot:</strong> Barrierefreie Friseur-Terminbuchung-App (mit Sprachausgabe, Kalender &amp; Salon-Ansicht), Fahrplan-Produkt-App (Stuttgart Hbf &ndash; Sprach-Fahrplanauskunft mit PDF-Aushangfahrplan) sowie Google Gemini Sprachassistent &amp; KI-Dokumenten-Assistent &ndash; Integration &amp; Anpassung in bestehende IT-Landschaften f&uuml;r automatisierten 24/7-Support.
+  </div>
+  <div class="dev-gemini-box">
+    <h3>Google Gemini KI-Multi-Dokumenten-Assistent</h3>
+    <p>Durchsucht gleichzeitig PDF, Excel (.xlsx), CSV &amp; Word (.docx) per Sprache &bull; Demo: <a href="https://gemini-support-assistent.onrender.com" target="_blank" rel="noopener noreferrer">gemini-support-assistent.onrender.com</a></p>
+    <p class="dev-gemini-integration">
+      <strong>Google-Gemini-Integration in dieser App:</strong> In <em>Salon Schnittpunkt</em> ist Google Gemini &uuml;ber das Backend (<code>/api/explain</code> mit <code>gemini-2.5-flash</code>) angebunden, um Schritt-Erkl&auml;rungen und Best&auml;tigungen in Deutsch, Kroatisch, Englisch und Italienisch zu formulieren (mit automatischem Fallback, falls kein API-Schl&uuml;ssel gesetzt ist). Die eigentliche Terminbuchung und Datenbankverwaltung (SQLite) laufen unabh&auml;ngig davon.
+    </p>
+  </div>
+
+  <div class="dev-gemini-box" style="margin-top: 12px;">
+    <h3>Fahrplan-Produkt-App: Stuttgart Hbf &ndash; Sprach-Fahrplanauskunft</h3>
+    <p>Sprachgesteuerte DB-Fahrplanauskunft mit Mikrofon, Vorlesefunktion &amp; integriertem PDF-Aushangfahrplan &bull; Demo: <a href="https://fastapi-spracherkennung.onrender.com/" target="_blank" rel="noopener noreferrer">fastapi-spracherkennung.onrender.com</a></p>
+    <p class="dev-gemini-integration">
+      <strong>Funktion &amp; KI-Integration:</strong> Die App kombiniert Spracherkennung per Mikrofon (inkl. Demo-Fragen) mit einer direkten PDF-Fahrplanansicht (Abfahrtsplan Stuttgart Hbf). Google Gemini wertet die gesprochene Frage aus und liest passende Zugverbindungen mit Abfahrtszeit, Zugnummer, Gleis und Ankunft laut vor.
+    </p>
+  </div>
+</aside>
+
+</body>
+</html>

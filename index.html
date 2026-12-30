@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Adria Yacht-Assistent – Dalmatien Charter</title>
+  <style>
+    :root {
+      --bg: #f0f9ff;
+      --card: #ffffff;
+      --navy: #0c4a6e;
+      --accent: #0284c7;
+      --accent-hover: #0369a1;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #bae6fd;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: linear-gradient(180deg, #e0f2fe 0%, #f8fafc 100%);
+      color: var(--text);
+      margin: 0;
+      padding: 18px;
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 820px;
+      margin: 0 auto;
+    }
+    .header {
+      background: var(--navy);
+      color: #ffffff;
+      border-radius: 20px;
+      padding: 22px;
+      box-shadow: 0 8px 24px rgba(12, 74, 110, 0.18);
+      margin-bottom: 18px;
+    }
+    .header h1 {
+      margin: 0 0 6px 0;
+      font-size: 26px;
+    }
+    .header p {
+      margin: 0;
+      color: #bae6fd;
+      font-size: 16px;
+    }
+    .card {
+      background: var(--card);
+      border-radius: 20px;
+      padding: 22px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.07);
+      margin-bottom: 18px;
+      border: 1px solid #e2e8f0;
+    }
+    .section-title {
+      font-size: 15px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--navy);
+      margin: 0 0 12px 0;
+    }
+    .lang-grid, .yacht-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+    }
+    .pill-btn {
+      padding: 13px 14px;
+      border-radius: 14px;
+      border: 2px solid #cbd5e1;
+      background: #f8fafc;
+      color: var(--text);
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .pill-btn.active {
+      background: var(--navy);
+      color: #ffffff;
+      border-color: var(--navy);
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .chip {
+      background: #e0f2fe;
+      color: #0369a1;
+      border: 1px solid #7dd3fc;
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .chip:hover {
+      background: #bae6fd;
+    }
+    .search-box {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    input[type="text"] {
+      flex: 1;
+      min-width: 220px;
+      padding: 15px 16px;
+      font-size: 18px;
+      border: 2px solid #94a3b8;
+      border-radius: 14px;
+      outline: none;
+    }
+    input[type="text"]:focus {
+      border-color: var(--accent);
+    }
+    .btn-primary, .btn-mic, .btn-audio {
+      border: none;
+      border-radius: 14px;
+      padding: 14px 20px;
+      font-size: 17px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+    }
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+    .btn-mic {
+      background: #0f766e;
+      color: #ffffff;
+    }
+    .btn-mic.listening {
+      background: #dc2626;
+    }
+    .answer-box {
+      background: #f0f9ff;
+      border: 2px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      margin-top: 14px;
+    }
+    .answer-text {
+      font-size: 19px;
+      line-height: 1.55;
+      margin: 0 0 16px 0;
+      color: #0f172a;
+    }
+    .audio-controls {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .btn-audio {
+      background: #ffffff;
+      color: var(--navy);
+      border: 2px solid var(--navy);
+      padding: 10px 16px;
+      font-size: 15px;
+    }
+    .status-badge {
+      display: inline-block;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>⚓ Adria Yacht-Assistent (Dalmatien)</h1>
+      <p id="ui-subtitle">Bordhandbuch-Suche &amp; Sprachausgabe für Ihre Charter-Yacht auf offenem Meer</p>
+    </div>
+
+    <div class="card">
+      <div class="section-title" id="ui-lang-title">1. Sprache wählen / Odaberite jezik</div>
+      <div class="lang-grid">
+        <button class="pill-btn active" onclick="setLang('de', this)">🇩🇪 Deutsch</button>
+        <button class="pill-btn" onclick="setLang('hr', this)">🇭🇷 Hrvatski</button>
+        <button class="pill-btn" onclick="setLang('en', this)">🇬🇧 English</button>
+        <button class="pill-btn" onclick="setLang('it', this)">🇮🇹 Italiano</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title" id="ui-yacht-title">2. Ihre Charter-Yacht auswählen</div>
+      <div class="yacht-grid">
+        <button class="pill-btn active" onclick="setYacht('Bavaria Cruiser 34', this)">Bavaria Cruiser 34</button>
+        <button class="pill-btn" onclick="setYacht('Bavaria Cruiser 37', this)">Bavaria Cruiser 37</button>
+        <button class="pill-btn" onclick="setYacht('Bavaria Cruiser 46', this)">Bavaria Cruiser 46</button>
+        <button class="pill-btn" onclick="setYacht('Lagoon 42 Millenium', this)">Lagoon 42 Katamaran</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title" id="ui-ask-title">3. Suchwort antippen, eingeben oder einsprechen</div>
+
+      <div class="chips" id="suggestion-chips"></div>
+
+      <div class="search-box">
+        <input type="text" id="query-input" placeholder="z. B. Tiefgang, Ankerwinsch, Schwarzwasser..." onkeydown="if(event.key==='Enter') askAssistant()" />
+        <button class="btn-mic" id="mic-btn" onclick="startVoiceInput()">🎤 <span id="ui-mic-label">Sprechen</span></button>
+        <button class="btn-primary" onclick="askAssistant()">🔍 <span id="ui-ask-label">Fragen</span></button>
+      </div>
+      <div class="status-badge" id="status-text">Bereit – PDF-Handbücher geladen.</div>
+
+      <div class="answer-box" id="answer-box">
+        <p class="answer-text" id="answer-text">
+          Willkommen an Bord in Dalmatien! Tippen Sie auf ein vorgeschlagenes Suchwort oder stellen Sie Ihre Frage zur Bedienung Ihrer Yacht.
+        </p>
+        <div class="audio-controls">
+          <button class="btn-audio" onclick="speakAnswer()">🔊 <span id="ui-replay">Antwort vorlesen</span></button>
+          <button class="btn-audio" onclick="stopSpeaking()">🔇 <span id="ui-mute">Ton stoppen</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentLang = "de";
+    let currentYacht = "Bavaria Cruiser 34";
+    let lastAnswer = document.getElementById("answer-text").innerText;
+
+    const UI_TEXTS = {
+      de: {
+        subtitle: "Bordhandbuch-Suche & Sprachausgabe für Ihre Charter-Yacht auf offenem Meer",
+        langTitle: "1. Sprache wählen",
+        yachtTitle: "2. Ihre Charter-Yacht auswählen",
+        askTitle: "3. Suchwort antippen, eingeben oder einsprechen",
+        placeholder: "z. B. Tiefgang, Ankerwinsch, Schwarzwasser...",
+        mic: "Sprechen",
+        ask: "Fragen",
+        replay: "Antwort vorlesen",
+        mute: "Ton stoppen",
+        welcome: "Willkommen an Bord in Dalmatien! Tippen Sie auf ein vorgeschlagenes Suchwort oder stellen Sie Ihre Frage zur Bedienung Ihrer Yacht.",
+        searching: "Durchsuche Bordhandbücher...",
+        speechCode: "de-DE",
+        suggestions: ["Tiefgang", "Ankerwinsch", "Motor & Tank", "Schwarzwasser", "Badeplattform", "Batterie & 12V", "Bilgepumpe", "Gasherd"]
+      },
+      hr: {
+        subtitle: "Pretraga brodskog priručnika i glasovni vodič za vašu čarter jahtu",
+        langTitle: "1. Odaberite jezik",
+        yachtTitle: "2. Odaberite svoju jahtu",
+        askTitle: "3. Dodirnite pojam, upišite ili recite pitanje",
+        placeholder: "npr. gaz, sidreno vitlo, crni tank...",
+        mic: "Govori",
+        ask: "Pitaj",
+        replay: "Pročitaj odgovor",
+        mute: "Zaustavi zvuk",
+        welcome: "Dobrodošli na brod u Dalmaciji! Odaberite predloženu riječ ili postavite pitanje o upravljanju jahtom.",
+        searching: "Pretražujem brodske priručnike...",
+        speechCode: "hr-HR",
+        suggestions: ["Gaz broda", "Sidreno vitlo", "Motor i gorivo", "Crni tank", "Platforma za kupanje", "Baterije 12V", "Kaljužna pumpa", "Plinski štednjak"]
+      },
+      en: {
+        subtitle: "Onboard manual search & voice guide for your charter yacht at sea",
+        langTitle: "1. Choose language",
+        yachtTitle: "2. Select your charter yacht",
+        askTitle: "3. Tap a keyword, type or speak your question",
+        placeholder: "e.g. draft, windlass, black water tank...",
+        mic: "Speak",
+        ask: "Ask",
+        replay: "Read aloud",
+        mute: "Stop audio",
+        welcome: "Welcome aboard in Dalmatia! Tap a suggested keyword or ask how to operate your yacht.",
+        searching: "Searching onboard manuals...",
+        speechCode: "en-US",
+        suggestions: ["Draft", "Anchor windlass", "Engine & fuel", "Black water tank", "Bathing platform", "Batteries 12V", "Bilge pump", "Gas stove"]
+      },
+      it: {
+        subtitle: "Ricerca nel manuale di bordo e guida vocale per il tuo yacht a noleggio",
+        langTitle: "1. Scegli la lingua",
+        yachtTitle: "2. Seleziona il tuo yacht",
+        askTitle: "3. Tocca una parola chiave, scrivi o parla",
+        placeholder: "es. pescaggio, salpa ancora, acque nere...",
+        mic: "Parla",
+        ask: "Chiedi",
+        replay: "Leggi risposta",
+        mute: "Ferma audio",
+        welcome: "Benvenuti a bordo in Dalmazia! Tocca una parola chiave suggerita o chiedi come usare lo yacht.",
+        searching: "Ricerca nei manuali di bordo...",
+        speechCode: "it-IT",
+        suggestions: ["Pescaggio", "Salpa ancora", "Motore e carburante", "Acque nere", "Plancetta bagno", "Batterie 12V", "Pompa di sentina", "Fornello a gas"]
+      }
+    };
+
+    function renderSuggestions() {
+      const container = document.getElementById("suggestion-chips");
+      const list = UI_TEXTS[currentLang].suggestions;
+      container.innerHTML = list.map(word =>
+        `<button class="chip" onclick="selectSuggestion('${word}')">${word}</button>`
+      ).join("");
+      document.getElementById("query-input").placeholder = UI_TEXTS[currentLang].placeholder;
+    }
+
+    function selectSuggestion(word) {
+      document.getElementById("query-input").value = word;
+      askAssistant();
+    }
+
+    function setLang(lang, btn) {
+      currentLang = lang;
+      document.querySelectorAll(".lang-grid .pill-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+
+      const t = UI_TEXTS[lang];
+      document.getElementById("ui-subtitle").innerText = t.subtitle;
+      document.getElementById("ui-lang-title").innerText = t.langTitle;
+      document.getElementById("ui-yacht-title").innerText = t.yachtTitle;
+      document.getElementById("ui-ask-title").innerText = t.askTitle;
+      document.getElementById("ui-mic-label").innerText = t.mic;
+      document.getElementById("ui-ask-label").innerText = t.ask;
+      document.getElementById("ui-replay").innerText = t.replay;
+      document.getElementById("ui-mute").innerText = t.mute;
+      document.getElementById("answer-text").innerText = t.welcome;
+      lastAnswer = t.welcome;
+      renderSuggestions();
+      speakAnswer();
+    }
+
+    function setYacht(model, btn) {
+      currentYacht = model;
+      document.querySelectorAll(".yacht-grid .pill-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+    }
+
+    async function askAssistant() {
+      const input = document.getElementById("query-input");
+      const query = input.value.trim();
+      if (!query) return;
+
+      stopSpeaking();
+      document.getElementById("status-text").innerText = UI_TEXTS[currentLang].searching;
+
+      try {
+        const res = await fetch("/api/ask", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            query: query,
+            lang: currentLang,
+            yacht_model: currentYacht
+          })
+        });
+        const data = await res.json();
+        lastAnswer = data.answer || "";
+        document.getElementById("answer-text").innerText = lastAnswer;
+        document.getElementById("status-text").innerText = `Yacht: ${currentYacht} • Quelle: ${data.source}`;
+        speakAnswer();
+      } catch (err) {
+        document.getElementById("status-text").innerText = "Verbindungsfehler zum Server.";
+      }
+    }
+
+    function speakAnswer() {
+      if (!("speechSynthesis" in window) || !lastAnswer) return;
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(lastAnswer);
+      utterance.lang = UI_TEXTS[currentLang].speechCode;
+      utterance.rate = 0.96;
+      window.speechSynthesis.speak(utterance);
+    }
+
+    function stopSpeaking() {
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    }
+
+    function startVoiceInput() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        alert("Spracheingabe wird von diesem Browser nicht unterstützt.");
+        return;
+      }
+      stopSpeaking();
+      const recognition = new SpeechRecognition();
+      recognition.lang = UI_TEXTS[currentLang].speechCode;
+      recognition.interimResults = false;
+
+      const micBtn = document.getElementById("mic-btn");
+      micBtn.classList.add("listening");
+
+      recognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        document.getElementById("query-input").value = transcript;
+        micBtn.classList.remove("listening");
+        askAssistant();
+      };
+      recognition.onerror = () => micBtn.classList.remove("listening");
+      recognition.onend = () => micBtn.classList.remove("listening");
+      recognition.start();
+    }
+
+    renderSuggestions();
+  </script>
+</body>
+</html>
