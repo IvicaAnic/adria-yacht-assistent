@@ -26,7 +26,7 @@ Bavaria Cruiser 34:
 - Badeplattform: Manuell absenkbare Badeplattform am Heck ("Terrasse am Meer"). Vor dem Ablegen immer hochklappen und sicher verriegeln.
 - Batterie & 12V: Hauptschalter für Starterbatterie und Verbraucherbatterien im Salon/Niedergangsbereich. 12V-Panel am Kartentisch.
 - Bilgepumpe: Elektrische automatische Bilgepumpe im Kielbereich sowie manuelle Hand-Bilgepumpe im Cockpit.
-- Pantry & Gasherd: 2-Flammen-Gasherd mit Backofen. Zum Zünden muss zowel der Haupt-Gashahn in der Backskiste als auch das Absperrventil unter der Spüle geöffnet sein.
+- Pantry & Gasherd: 2-Flammen-Gasherd mit Backofen. Zum Zünden muss sowohl der Haupt-Gashahn in der Backskiste als auch das Absperrventil unter der Spüle geöffnet sein.
 """,
     "Bavaria Cruiser 37": """
 Bavaria Cruiser 37:
@@ -103,7 +103,7 @@ KEYWORD_SYNONYMS = {
     "motor": ["motor", "tank", "diesel", "yanmar", "volvo", "gorivo", "motore", "fuel"],
     "schwarzwasser": ["schwarzwasser", "fäkalientank", "wc", "toilette", "black water", "crni tank", "acque nere", "seeventil"],
     "badeplattform": ["badeplattform", "heck", "bathing", "platforma", "plancetta"],
-    "batterie": ["batterie", "12v", "strom", "lichtmaschine", "baterije", "batteries", "batterie"],
+    "batterie": ["batterie", "12v", "strom", "lichtmaschine", "baterije", "batteries"],
     "bilge": ["bilgepumpe", "bilge", "lenzpumpe", "kaljužna", "sentina"],
     "gas": ["gasherd", "pantry", "küche", "gas", "stove", "štednjak", "fornello"]
 }
@@ -121,7 +121,7 @@ def keyword_fallback_search(query: str, lang: str, yacht_model: str) -> str:
     lines = [line.strip().lstrip("-* ") for line in context.splitlines() if line.strip() and not line.strip().endswith(":")]
     q_lower = query.lower()
 
-    search_terms = [w for w in q_lower.split() if len(w) > 2]
+    search_terms = [w for w in q_lower.split() if len(w) > 3]
     for synonyms in KEYWORD_SYNONYMS.values():
         if any(s in q_lower for s in synonyms):
             search_terms.extend(synonyms)
@@ -134,7 +134,7 @@ def keyword_fallback_search(query: str, lang: str, yacht_model: str) -> str:
 
     matches.sort(key=lambda x: x[0], reverse=True)
     if matches:
-        return f"{yacht_model}: " + " ".join([m[1] for m in matches[:2]])
+        return f"{yacht_model}: {matches[0][1]}"
 
     default_msg = {
         "de": f"{yacht_model}: Bitte fragen Sie nach Tiefgang, Ankerwinsch, Motor & Tank, Schwarzwasser, Badeplattform, Batterie, Bilgepumpe oder Gasherd.",
@@ -144,9 +144,14 @@ def keyword_fallback_search(query: str, lang: str, yacht_model: str) -> str:
     }
     return default_msg.get(lang, default_msg["de"])
 
-def call_gemini_rest(prompt: str, api_key: str) -> str:
+def call_gemini_rest(prompt: str, api_key: str) -> tuple[str, str]:
     encoded_key = urllib.parse.quote(api_key, safe="")
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={encoded_key}"
+    models_to_try = [
+        ("v1beta", "gemini-2.5-flash"),
+        ("v1beta", "gemini-2.0-flash"),
+        ("v1", "gemini-2.5-flash"),
+        ("v1", "gemini-2.0-flash"),
+    ]
     payload = {
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {
@@ -154,19 +159,41 @@ def call_gemini_rest(prompt: str, api_key: str) -> str:
             "maxOutputTokens": 280
         }
     }
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST"
-    )
-    with urllib.request.urlopen(req, timeout=15) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
-        candidates = data.get("candidates", [])
-        if not candidates:
-            return ""
-        parts = candidates[0].get("content", {}).get("parts", [])
-        return "".join(p.get("text", "") for p in parts).strip()
+    last_error = "HTTP 404"
+    for version, model_name in models_to_try:
+        url = f"https://generativelanguage.googleapis.com/{version}/models/{model_name}:generateContent?key={encoded_key}"
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST"
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                candidates = data.get("candidates", [])
+                if candidates:
+                    parts = candidates[0].get("content", {}).get("parts", [])
+                    text = "".join(p.get("text", "") for p in parts).strip()
+                    if text:
+                        return text, f"gemini ({model_name})"
+        except urllib.error.HTTPError as e:
+            err_body = ""
+            try:
+                err_body = e.read().decode("utf-8", errors="ignore")
+            except Exception:
+                pass
+            if e.code == 404:
+                last_error = f"404 ({model_name})"
+                continue
+            if "API_KEY_INVALID" in err_body:
+                return "", "API_KEY_INVALID"
+            if "SERVICE_DISABLED" in err_body:
+                return "", "API_DISABLED"
+            return "", f"HTTP {e.code}: {err_body[:120]}"
+        except Exception as e:
+            return "", type(e).__name__
+    return "", last_error
 
 @app.get("/", response_class=HTMLResponse)
 async def get_index():
@@ -210,31 +237,11 @@ FRAGE / SUCHWORT DES GASTES:
 {query}
 """
 
-    try:
-        answer = call_gemini_rest(prompt, GEMINI_API_KEY)
-        if not answer:
-            return JSONResponse({
-                "answer": keyword_fallback_search(query, lang, yacht_model),
-                "source": "handbuch-direkt (leere Antwort)"
-            })
-        return JSONResponse({"answer": answer, "source": "gemini"})
-    except urllib.error.HTTPError as e:
-        err_body = ""
-        try:
-            err_body = e.read().decode("utf-8", errors="ignore")
-        except Exception:
-            pass
-        reason = f"HTTP {e.code}"
-        if "API_KEY_INVALID" in err_body:
-            reason = "API_KEY_INVALID"
-        elif "SERVICE_DISABLED" in err_body:
-            reason = "API_DISABLED"
-        return JSONResponse({
-            "answer": keyword_fallback_search(query, lang, yacht_model),
-            "source": f"handbuch-direkt ({reason})"
-        })
-    except Exception as e:
-        return JSONResponse({
-            "answer": keyword_fallback_search(query, lang, yacht_model),
-            "source": f"handbuch-direkt ({type(e).__name__})"
-        })
+    answer, info = call_gemini_rest(prompt, GEMINI_API_KEY)
+    if answer:
+        return JSONResponse({"answer": answer, "source": info})
+
+    return JSONResponse({
+        "answer": keyword_fallback_search(query, lang, yacht_model),
+        "source": f"handbuch-direkt ({info})"
+    })
